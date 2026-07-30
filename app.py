@@ -285,6 +285,10 @@ st.markdown("""
         font-size: 18px !important;
         margin-bottom: 16px !important;
     }
+    /* 右上のツールバー（Share・編集・GitHubボタン等）を非表示 */
+    [data-testid="stToolbar"] {
+        display: none !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
