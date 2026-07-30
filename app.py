@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 import altair as alt
 import numpy as np
-import openpyxl
+import json
 
 # ==========================================
 # 画面設定
@@ -10,102 +10,18 @@ import openpyxl
 st.set_page_config(page_title="系統用蓄電池簡易収益シミュレーション", layout="wide", initial_sidebar_state="expanded")
 
 # ==========================================
-# Excelからベースケースデータを読み込み（初回のみ）
+# Secretsからベースケースデータを読み込み
 # ==========================================
 @st.cache_data
-def load_base_data(excel_path="simulation.xlsx"):
-    """Excelのデフォルト条件（49.5kW/157kWh/東京）での計算結果を読み込み、
-    スケーリング用のベースデータとして保持する"""
-    wb = openpyxl.load_workbook(excel_path, data_only=True)
-    ws_b = wb['ベース']
-    ws_d = wb['ダッシュボード']
-    ws_m = wb['マスタ']
-    ws_list = wb['リスト']
-
-    # --- ベースパラメータ ---
-    base = {
-        'kW': ws_m.cell(row=6, column=3).value,       # 49.5
-        'kWh': ws_m.cell(row=7, column=3).value,       # 157
-        'DOD': ws_m.cell(row=12, column=3).value,       # 0.9
-        'degradation': ws_m.cell(row=13, column=3).value, # 0.015
-        'days': ws_m.cell(row=19, column=3).value,       # 355
-        'commission': ws_m.cell(row=59, column=3).value,  # 0.12
-        'area': '東京',
-    }
-
-    # --- ベースケース DOD容量の推移 ---
-    base_dod_cap = []
-    for yr in range(20):
-        base_dod_cap.append(ws_b.cell(row=4, column=yr + 4).value)
-
-    # --- ベースケース 年次データ（20年分） ---
-    yearly = {'eprx': [], 'jepx_rev': [], 'jepx_cost_base': [],
-              'cap_market': [], 'revenue_total': [],
-              'cost_jepx': [], 'cost_takuso': [], 'cost_renew': [],
-              'cost_hatsu': [], 'cost_youry': [], 'cost_nuvve': [],
-              'profit': []}
-
-    for yr in range(20):
-        col_b = yr + 4   # ベースシート: D=4 が1年目
-        col_d = yr + 5   # ダッシュボード: E=5 が1年目
-
-        # ベースシートから
-        eprx = sum(ws_b.cell(row=r, column=col_b).value or 0 for r in range(5, 17))
-        jepx_rev = sum(ws_b.cell(row=r, column=col_b).value or 0 for r in range(17, 29))
-        jepx_cost = sum(ws_b.cell(row=r, column=col_b).value or 0 for r in range(29, 41))
-        cap = ws_b.cell(row=54, column=col_b).value or 0
-
-        yearly['eprx'].append(eprx)
-        yearly['jepx_rev'].append(jepx_rev)
-        yearly['jepx_cost_base'].append(jepx_cost)
-        yearly['cap_market'].append(cap)
-
-        # ダッシュボードから（税込値）
-        yearly['revenue_total'].append(ws_d.cell(row=48, column=col_d).value or 0)
-        yearly['cost_jepx'].append(ws_d.cell(row=65, column=col_d).value or 0)
-        yearly['cost_takuso'].append(ws_d.cell(row=66, column=col_d).value or 0)
-        yearly['cost_renew'].append(ws_d.cell(row=67, column=col_d).value or 0)
-        yearly['cost_hatsu'].append(ws_d.cell(row=68, column=col_d).value or 0)
-        yearly['cost_youry'].append(ws_d.cell(row=69, column=col_d).value or 0)
-        yearly['cost_nuvve'].append(ws_d.cell(row=53, column=col_d).value or 0)
-        yearly['profit'].append(ws_d.cell(row=60, column=col_d).value or 0)
-
-    # --- エリア別料金テーブル ---
-    area_fees = {}
-    areas_list = []
-    for r in range(4, 13):
-        area = ws_list.cell(row=r, column=3).value
-        areas_list.append(area)
-        low = ws_list.cell(row=r, column=4).value or 0
-        high = ws_list.cell(row=r, column=5).value or 0
-        # 発電側課金
-        hatsu_base = ws_list.cell(row=r + 13, column=4).value or 0  # row 17-25
-        hatsu_disc = ws_list.cell(row=r + 13, column=5).value or 0
-        # 容量拠出金
-        youry = ws_list.cell(row=r + 26, column=4).value or 0  # row 30-38
-        # 容量市場落札価格
-        cap_price = ws_list.cell(row=r + 26, column=5).value or 0
-
-        area_fees[area] = {
-            'takuso_low': low,    # 低圧 託送料金 (円/kW/月)
-            'takuso_high': high,  # 高圧 託送料金
-            'hatsu_base': hatsu_base,  # 発電側課金 基準単価
-            'hatsu_disc': hatsu_disc,
-            'youry': youry,       # 容量拠出金
-            'cap_price': cap_price,  # 容量市場落札価格
-        }
-
-    # マスタの追加データ
-    master_extra = {
-        'takuso_jutsu': ws_m.cell(row=50, column=3).value,  # 託送従量 6.34
-        'renew_unit': ws_m.cell(row=55, column=3).value,    # 再エネ賦課金 3.8
-        'cap_factor': ws_m.cell(row=75, column=3).value,    # 安定電源調整係数
-        'cap_type': ws_m.cell(row=79, column=3).value,      # 契約種別
-        'cap_expected_kw': ws_m.cell(row=42, column=3).value,  # 容量市場向け期待容量
-        'cap_income': ws_m.cell(row=43, column=3).value,    # 容量市場期待収入(千円)
-    }
-
-    wb.close()
+def load_base_data():
+    """Streamlit Secretsに格納されたベースデータを読み込む"""
+    data = json.loads(st.secrets["sim_data"])
+    base = data['base']
+    base_dod_cap = data['base_dod_cap']
+    yearly = data['yearly']
+    area_fees = data['area_fees']
+    areas_list = data['areas_list']
+    master_extra = data['master_extra']
     return base, base_dod_cap, yearly, area_fees, areas_list, master_extra
 
 
@@ -419,7 +335,7 @@ simulate_button = st.sidebar.button("シミュレーション実行", type="prim
 # ==========================================
 if simulate_button:
     if not data_loaded:
-        st.error(f"Excelファイルの読み込みに失敗しました。\n詳細: {error_message}")
+        st.error(f"データの読み込みに失敗しました。\n詳細: {error_message}")
     elif output_kw <= 0 or capacity_kwh <= 0:
         st.error("出力・容量は0より大きい値を入力してください。")
     else:

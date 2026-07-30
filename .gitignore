@@ -1,0 +1,4 @@
+.streamlit/secrets.toml
+secrets_for_streamlit.toml
+simulation.xlsx
+__pycache__/
