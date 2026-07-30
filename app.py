@@ -113,7 +113,7 @@ def load_base_data(excel_path="simulation.xlsx"):
 # 動的シミュレーション計算エンジン
 # ==========================================
 def simulate(kW, kWh, area, cost_battery, cost_land, cost_epc, cost_construction,
-             insurance, om_cost, warranty, repair_reserve,
+             insurance, om_cost, warranty, repair_reserve, land_annual,
              base, base_dod_cap, yearly, area_fees, master_extra):
     """
     ベースケースデータをスケーリングして新しい条件での収益を計算する。
@@ -153,8 +153,8 @@ def simulate(kW, kWh, area, cost_battery, cost_land, cost_epc, cost_construction
     # kW比率・DOD容量比率
     kw_ratio = kW / base_kW
 
-    # 年次費用（保険・O&M・保証）千円
-    equip_cost_per_year = (insurance + om_cost + warranty) / 1000  # 円→千円
+    # 年次費用（保険・O&M・保証・土地維持費）千円
+    equip_cost_per_year = (insurance + om_cost + warranty + land_annual) / 1000  # 円→千円
     repair_per_year = repair_reserve / 1000
 
     results = {
@@ -410,6 +410,7 @@ insurance = st.sidebar.number_input("保険", min_value=0, value=0, step=10000)
 om_cost = st.sidebar.number_input("O&M費用", min_value=0, value=0, step=10000)
 warranty = st.sidebar.number_input("メーカー保証", min_value=0, value=0, step=10000)
 repair_reserve = st.sidebar.number_input("修繕積立金", min_value=0, value=0, step=10000)
+land_annual = st.sidebar.number_input("土地（固定資産税・賃借料）", min_value=0, value=0, step=10000)
 
 simulate_button = st.sidebar.button("シミュレーション実行", type="primary", width="stretch")
 
@@ -428,7 +429,7 @@ if simulate_button:
             cost_battery=cost_battery, cost_land=cost_land,
             cost_epc=cost_epc, cost_construction=cost_construction,
             insurance=insurance, om_cost=om_cost, warranty=warranty,
-            repair_reserve=repair_reserve,
+            repair_reserve=repair_reserve, land_annual=land_annual,
             base=base, base_dod_cap=base_dod_cap, yearly=yearly,
             area_fees=area_fees, master_extra=master_extra
         )
