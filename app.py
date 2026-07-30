@@ -17,7 +17,7 @@ def load_base_data():
     """Streamlit Secretsに格納されたベースデータを読み込む"""
     data = json.loads(st.secrets["sim_data"])
     base = data['base']
-    base_dod_cap = data['base_dod_cap']
+    base_dod_cap = data['bae_dod_cap']
     yearly = data['yearly']
     area_fees = data['area_fees']
     areas_list = data['areas_list']
@@ -289,6 +289,15 @@ st.markdown("""
     [data-testid="stToolbar"] {
         display: none !important;
     }
+        /* サイドバーを常時展開状態に強制 */
+            [data-testid="stSidebar"] {
+                    transform: none !important;
+                            width: 300px !important;
+                                    min-width: 300px !important;
+                                        }
+                                            [data-testid="collapsedControl"] {
+                                                    display: none !important;
+                                                        }
 </style>
 """, unsafe_allow_html=True)
 
